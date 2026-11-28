@@ -40,5 +40,5 @@ jobs:
         run: |
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest SwipeGalerie.apk \
-            --title "Swipe Galerie — ultima versiune" \
+            --title "Genie — ultima versiune" \
             --notes "Build automat din ${GITHUB_SHA::7}. Descarcă SwipeGalerie.apk pe telefon și instalează."

@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
@@ -53,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private var movedOk = 0
     private var movedFail = 0
     private var trashedOk = 0
+    private var trashedBytes = 0L
     private var canceled = false
 
     val imageLoader: ImageLoader by lazy {
@@ -69,7 +71,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         store = Store(this)
         folders.addAll(store.folders())
         pending.addAll(store.pending())
@@ -183,7 +188,7 @@ class MainActivity : ComponentActivity() {
     fun applyPending() {
         if (busy || pending.isEmpty()) return
         busy = true
-        movedOk = 0; movedFail = 0; trashedOk = 0; canceled = false
+        movedOk = 0; movedFail = 0; trashedOk = 0; trashedBytes = 0L; canceled = false
         steps.clear()
         pending.filter { it.folder != null }.chunked(300).forEach { steps.add(Step.Write(it)) }
         pending.filter { it.folder == null }.chunked(300).forEach { steps.add(Step.Trash(it)) }
@@ -226,6 +231,7 @@ class MainActivity : ComponentActivity() {
                 }
             } else {
                 trashedOk += s.items.size
+                trashedBytes += s.items.sumOf { it.size }
             }
             val done = s.items.toSet()
             pending.removeAll { it in done }
@@ -239,13 +245,29 @@ class MainActivity : ComponentActivity() {
         history.clear(); undoCount = 0
         status = buildString {
             if (movedOk > 0) append("$movedOk mutate în foldere. ")
-            if (trashedOk > 0) append("$trashedOk la coș (se pot recupera 30 de zile). ")
+            if (trashedOk > 0) append("$trashedOk la coș, ${formatSize(trashedBytes)} eliberați. Se pot recupera 30 de zile. ")
             if (movedFail > 0) append("$movedFail nu s-au putut muta. ")
             if (canceled) append("Anulat — restul au rămas în așteptare.")
         }.trim().ifEmpty { null }
     }
 
     // ---------- setări ----------
+
+    /** Adaugă un folder nou; întoarce numele normalizat sau null dacă e gol. */
+    fun addFolder(raw: String): String? {
+        val name = MediaRepo.safeName(raw)
+        if (name.isEmpty()) return null
+        val existing = folders.firstOrNull { it.equals(name, ignoreCase = true) }
+        if (existing != null) return existing
+        folders.add(name)
+        store.saveFolders(folders.toList())
+        return name
+    }
+
+    fun removeFolder(name: String) {
+        folders.remove(name)
+        store.saveFolders(folders.toList())
+    }
 
     fun saveFolders(list: List<String>) {
         folders.clear(); folders.addAll(list)

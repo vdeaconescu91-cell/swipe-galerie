@@ -1,4 +1,4 @@
-# Swipe Galerie
+# Genie (Swipe Galerie)
 
 Aplicație Android personală pentru curățat galeria în stil Tinder.
 
