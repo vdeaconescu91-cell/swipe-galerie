@@ -22,7 +22,10 @@ data class MediaItem(
 /** O decizie încă neaplicată: folder == null înseamnă „la coș”. */
 data class Pending(val id: Long, val video: Boolean, val size: Long, val folder: String?)
 
-val DEFAULT_FOLDERS = listOf("Familie", "Muncă", "PamPam", "Optinor", "Pofticios", "Digital Crusade")
+val DEFAULT_FOLDERS = listOf("Familie", "Prieteni", "Călătorii", "Muncă")
+
+/** Lista din prima versiune: rămâne la cine folosea deja aplicația. */
+private val LEGACY_FOLDERS = listOf("Familie", "Muncă", "PamPam", "Optinor", "Pofticios", "Digital Crusade")
 
 object MediaRepo {
     private val images: Uri get() = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
@@ -92,7 +95,13 @@ class Store(ctx: Context) {
     private val p = ctx.getSharedPreferences("swipe", Context.MODE_PRIVATE)
 
     fun folders(): List<String> {
-        val s = p.getString("folders", null) ?: return DEFAULT_FOLDERS
+        val s = p.getString("folders", null) ?: run {
+            // cine a folosit deja versiunea veche își păstrează albumele de atunci
+            val used = p.contains("kept") || p.contains("pending")
+            val start = if (used) LEGACY_FOLDERS else DEFAULT_FOLDERS
+            saveFolders(start)
+            return start
+        }
         val a = JSONArray(s)
         return List(a.length()) { a.getString(it) }
     }
