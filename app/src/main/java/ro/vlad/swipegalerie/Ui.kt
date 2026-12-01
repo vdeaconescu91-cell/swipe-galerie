@@ -14,6 +14,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -109,6 +110,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -272,7 +274,7 @@ private fun PermissionScreen(a: MainActivity) {
             Text("genie", style = MaterialTheme.typography.displaySmall, color = Ink.Cream)
             Spacer(Modifier.height(12.dp))
             Text(
-                "Îți arăt galeria poză cu poză. Tragi la stânga ca s-o arunci, la dreapta ca s-o păstrezi, în sus ca s-o pui într-un album.",
+                "Îți arăt galeria poză cu poză. Tragi la stânga ca s-o arunci, la dreapta ca s-o păstrezi, în sus ca s-o pui într-un album. Ții apăsat pe ea ca s-o vezi întreagă.",
                 style = MaterialTheme.typography.bodyLarge, color = Ink.Muted,
             )
             Spacer(Modifier.height(10.dp))
@@ -324,7 +326,7 @@ private fun MainScreen(a: MainActivity) {
                         val top = a.deck[0]
                         val next = a.deck.getOrNull(1)
                         if (next != null) key(next.id) {
-                            Photo(next, a, Modifier.fillMaxSize().graphicsLayer { scaleX = 0.96f; scaleY = 0.96f; alpha = 0.45f })
+                            Photo(next, a, Modifier.fillMaxSize().graphicsLayer { scaleX = 0.96f; scaleY = 0.96f; alpha = 0.45f }, interactive = false)
                         }
                         key(top.id) {
                             SwipeCard(
@@ -340,16 +342,15 @@ private fun MainScreen(a: MainActivity) {
             }
 
             val top = a.deck.firstOrNull()
+            val idle = top != null && fling == null
             Row(
-                Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 18.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
+                Modifier.fillMaxWidth().widthIn(max = 560.dp).align(Alignment.CenterHorizontally)
+                    .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                MarkButton(Mark.Cross, "Aruncă la coș", top != null && fling == null) { fling = Dir.Left }
-                Spacer(Modifier.width(28.dp))
-                MarkButton(Mark.Arrow, "Mută într-un album", top != null) { folderTarget = top }
-                Spacer(Modifier.width(28.dp))
-                MarkButton(Mark.Ring, "Păstrează", top != null && fling == null) { fling = Dir.Right }
+                ActionPill(Mark.Cross, "Coș", Ink.Grease.copy(alpha = 0.16f), Ink.Grease, idle, Modifier.weight(1f)) { fling = Dir.Left }
+                ActionPill(Mark.Arrow, "Album", Ink.Amber, Ink.OnAmber, top != null, Modifier.weight(1f)) { folderTarget = top }
+                ActionPill(Mark.Ring, "Păstrez", Ink.Cream, Ink.Ground, idle, Modifier.weight(1f)) { fling = Dir.Right }
             }
         }
     }
@@ -358,6 +359,7 @@ private fun MainScreen(a: MainActivity) {
         FolderSheet(a, onPick = { a.moveTo(item, it); folderTarget = null }, onDismiss = { folderTarget = null })
     }
     if (showSettings) SettingsSheet(a) { showSettings = false }
+    a.summary?.let { SummarySheet(it) { a.summary = null } }
 }
 
 @Composable
@@ -401,19 +403,33 @@ private fun TopBar(a: MainActivity, onSettings: () -> Unit) {
 }
 
 @Composable
-private fun MarkButton(kind: Mark, label: String, enabled: Boolean, onClick: () -> Unit) {
-    val c = colorOf(kind)
-    FilledTonalIconButton(
+private fun ActionPill(
+    kind: Mark,
+    label: String,
+    container: Color,
+    content: Color,
+    enabled: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(64.dp),
-        colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = Ink.Tray2, disabledContainerColor = Ink.Tray,
+        modifier = modifier.height(58.dp),
+        shape = RoundedCornerShape(50),
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = container, contentColor = content,
+            disabledContainerColor = Ink.Tray, disabledContentColor = Ink.Line,
         ),
     ) {
-        Box(Modifier.semantics { contentDescription = label }) {
-            MarkGlyph(kind, if (enabled) c else Ink.Line, 26.dp, 3.dp)
-        }
+        MarkGlyph(kind, if (enabled) content else Ink.Line, 18.dp, 2.6.dp)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
+            maxLines = 1,
+        )
     }
 }
 
@@ -556,31 +572,46 @@ private fun SwipeCard(
 }
 
 @Composable
-private fun Photo(item: MediaItem, a: MainActivity, modifier: Modifier) {
+private fun Photo(item: MediaItem, a: MainActivity, modifier: Modifier, interactive: Boolean = true) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var peek by remember { mutableStateOf(false) }
     val date = remember(item.dateSec) {
         SimpleDateFormat("d MMM yyyy", Locale("ro")).format(Date(item.dateSec * 1000))
     }
-    Box(modifier.clip(RoundedCornerShape(24.dp)).background(Ink.Tray)) {
+    Box(
+        modifier.clip(RoundedCornerShape(28.dp)).background(Ink.Tray)
+            .then(
+                if (!interactive) Modifier else Modifier.pointerInput(item.id) {
+                    // ține apăsat: vezi poza întreagă, fără margini tăiate
+                    detectTapGestures(onPress = {
+                        val job = scope.launch { delay(220); peek = true }
+                        tryAwaitRelease()
+                        job.cancel()
+                        peek = false
+                    })
+                }
+            ),
+    ) {
         AsyncImage(
             model = ImageRequest.Builder(ctx).data(item.uri).build(),
             contentDescription = item.name,
             imageLoader = a.imageLoader,
-            contentScale = ContentScale.Fit,
+            contentScale = if (peek) ContentScale.Fit else ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        if (item.isVideo) {
+        if (item.isVideo && !peek) {
             Box(
                 Modifier.align(Alignment.Center).size(64.dp).clip(CircleShape)
                     .background(Ink.Ground.copy(alpha = 0.72f))
-                    .clickable { a.openExternal(item) },
+                    .clickable(enabled = interactive) { a.openExternal(item) },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Filled.PlayArrow, contentDescription = "Redă video", tint = Ink.Cream, modifier = Modifier.size(32.dp)) }
         }
-        Column(
+        if (!peek) Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Ink.Ground.copy(alpha = 0.85f))))
-                .padding(start = 18.dp, end = 18.dp, top = 36.dp, bottom = 14.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 44.dp, bottom = 16.dp),
         ) {
             Text(
                 "$date  ·  ${formatSize(item.size)}${if (item.isVideo) "  ·  video" else ""}",
@@ -772,6 +803,64 @@ private fun SettingsSheet(a: MainActivity, onDismiss: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SummarySheet(sum: Summary, onDismiss: () -> Unit) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Ink.Tray) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 20.dp)) {
+            if (sum.trashed > 0) {
+                Text(
+                    formatSize(sum.bytes),
+                    style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = Tnum),
+                    color = Ink.Cream,
+                )
+                Text("eliberați din galerie", style = MaterialTheme.typography.titleMedium, color = Ink.Muted)
+                Spacer(Modifier.height(18.dp))
+                SummaryRow(Mark.Cross, Ink.Grease, "La coș", sum.trashed)
+                Text(
+                    "Se pot recupera 30 de zile din coșul Android.",
+                    style = MaterialTheme.typography.bodySmall, color = Ink.Faint,
+                    modifier = Modifier.padding(start = 36.dp, bottom = 6.dp),
+                )
+            } else {
+                Text("Albume la zi", style = MaterialTheme.typography.headlineMedium, color = Ink.Cream)
+                Spacer(Modifier.height(14.dp))
+            }
+            sum.perFolder.forEach { (folder, n) -> SummaryRow(Mark.Arrow, Ink.Amber, folder, n) }
+            if (sum.failed > 0) {
+                Text(
+                    "${sum.failed} nu s-au putut muta (de obicei există deja un fișier cu același nume). Au rămas pe loc.",
+                    style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            if (sum.canceled && sum.left > 0) {
+                Text(
+                    "Ai anulat la mijloc. ${sum.left} decizii au rămas în așteptare.",
+                    style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            Spacer(Modifier.height(22.dp))
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = Ink.Cream, contentColor = Ink.Ground),
+            ) { Text("Gata", style = MaterialTheme.typography.titleMedium.copy(fontFamily = Display, fontWeight = FontWeight.SemiBold)) }
+        }
+    }
+}
+
+@Composable
+private fun SummaryRow(kind: Mark, color: Color, label: String, n: Int) {
+    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        MarkGlyph(kind, color, 22.dp, 2.4.dp)
+        Spacer(Modifier.width(14.dp))
+        Text(label, style = MaterialTheme.typography.titleMedium, color = Ink.Cream, modifier = Modifier.weight(1f))
+        Text("$n", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = Tnum), color = Ink.Muted)
     }
 }
 

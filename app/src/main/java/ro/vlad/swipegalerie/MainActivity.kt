@@ -26,6 +26,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Ce s-a întâmplat la ultimul „Aplică”. */
+data class Summary(
+    val trashed: Int,
+    val bytes: Long,
+    val perFolder: List<Pair<String, Int>>,
+    val failed: Int,
+    val canceled: Boolean,
+    val left: Int,
+)
+
 private data class Act(val item: MediaItem, val kept: Boolean)
 
 private sealed class Step(val items: List<Pending>) {
@@ -43,6 +53,7 @@ class MainActivity : ComponentActivity() {
     var loading by mutableStateOf(false)
     var busy by mutableStateOf(false)
     var status by mutableStateOf<String?>(null)
+    var summary by mutableStateOf<Summary?>(null)
     var oldestFirst by mutableStateOf(false)
     var undoCount by mutableStateOf(0)
 
@@ -52,6 +63,7 @@ class MainActivity : ComponentActivity() {
     private val steps = ArrayDeque<Step>()
     private var current: Step? = null
     private var movedOk = 0
+    private val movedPerFolder = LinkedHashMap<String, Int>()
     private var movedFail = 0
     private var trashedOk = 0
     private var trashedBytes = 0L
@@ -188,7 +200,7 @@ class MainActivity : ComponentActivity() {
     fun applyPending() {
         if (busy || pending.isEmpty()) return
         busy = true
-        movedOk = 0; movedFail = 0; trashedOk = 0; trashedBytes = 0L; canceled = false
+        movedOk = 0; movedPerFolder.clear(); movedFail = 0; trashedOk = 0; trashedBytes = 0L; canceled = false
         steps.clear()
         pending.filter { it.folder != null }.chunked(300).forEach { steps.add(Step.Write(it)) }
         pending.filter { it.folder == null }.chunked(300).forEach { steps.add(Step.Trash(it)) }
@@ -225,7 +237,10 @@ class MainActivity : ComponentActivity() {
                 withContext(Dispatchers.IO) {
                     s.items.forEach { p ->
                         val folder = p.folder ?: return@forEach
-                        if (MediaRepo.move(this@MainActivity, MediaRepo.uriFor(p.id, p.video), folder)) movedOk++
+                        if (MediaRepo.move(this@MainActivity, MediaRepo.uriFor(p.id, p.video), folder)) {
+                            movedOk++
+                            movedPerFolder[folder] = (movedPerFolder[folder] ?: 0) + 1
+                        }
                         else movedFail++
                     }
                 }
@@ -243,12 +258,22 @@ class MainActivity : ComponentActivity() {
     private fun finishApply() {
         busy = false
         history.clear(); undoCount = 0
-        status = buildString {
-            if (movedOk > 0) append("$movedOk mutate în foldere. ")
-            if (trashedOk > 0) append("$trashedOk la coș, ${formatSize(trashedBytes)} eliberați. Se pot recupera 30 de zile. ")
-            if (movedFail > 0) append("$movedFail nu s-au putut muta. ")
-            if (canceled) append("Anulat — restul au rămas în așteptare.")
-        }.trim().ifEmpty { null }
+        if (movedOk + trashedOk > 0) {
+            summary = Summary(
+                trashed = trashedOk,
+                bytes = trashedBytes,
+                perFolder = movedPerFolder.entries.map { it.key to it.value }.sortedByDescending { it.second },
+                failed = movedFail,
+                canceled = canceled,
+                left = pending.size,
+            )
+        } else {
+            status = when {
+                canceled -> "Anulat. Deciziile au rămas în așteptare."
+                movedFail > 0 -> "$movedFail poze nu s-au putut muta."
+                else -> null
+            }
+        }
     }
 
     // ---------- setări ----------
