@@ -39,4 +39,7 @@ Three hand-drawn strokes in `Ui.kt` (`Mark`): **Cross** (trash, Grease), **Ring*
 
 ## Motion
 
+Develop: each photo that comes on top starts as a dark amber print (sepia matrix at ~40–50% brightness) and resolves to true colour in 300ms, ease-out, once the image is loaded. The card underneath is never developed. Pills sink to 0.94 under the finger with a light haptic.
+
+
 Fly-out 240ms, cubic-bezier(0.16, 1, 0.3, 1). Return-to-centre is a spring (damping 0.7). The buttons replay the drag (mark drawn, then fly-out). When system animations are off, decisions cut instantly.
