@@ -3,20 +3,21 @@ package ro.vlad.swipegalerie
 import android.provider.Settings as AndroidSettings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,50 +30,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -81,6 +64,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,14 +72,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -104,14 +83,18 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -121,181 +104,229 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.min
-import kotlin.math.sin
 
-// ───────────── lumea: camera obscură ─────────────
+// ───────────── lumea: aparat de laborator ─────────────
+// Corp gri ca un instrument, un singur portocaliu de semnal, etichete mici monospace numerotate.
+// Ziua corp deschis, noaptea grafit (urmează tema sistemului).
 
-object Ink {
-    val Ground = Color(0xFF0D0B0A)   // negrul camerei
-    val Tray = Color(0xFF171412)     // tava de developare
-    val Tray2 = Color(0xFF221E1B)
-    val Line = Color(0xFF332D28)
-    val Amber = Color(0xFFE8A33D)    // lumina de siguranță
-    val OnAmber = Color(0xFF1A1206)
-    val Cream = Color(0xFFF1E6D2)    // creion gras alb
-    val Grease = Color(0xFFD2553A)   // creion gras roșu, doar pe X
-    val Muted = Color(0xFFA39A8F)
-    val Faint = Color(0xFF8A8178)
-}
-
-val Display = FontFamily(
-    Font(R.font.genie_semibold, FontWeight.SemiBold),
-    Font(R.font.genie_extrabold, FontWeight.ExtraBold),
+data class Palette(
+    val body: Color,
+    val panel: Color,
+    val key: Color,
+    val ink: Color,
+    val sub: Color,
+    val hair: Color,
+    val solid: Color,
+    val onSolid: Color,
+    val dark: Boolean,
 )
 
-private val Tnum = "tnum"
+val Signal = Color(0xFFFF4F00)
+val OnSignal = Color(0xFF111111)
+private val Paper = Color(0xFFF1F0EC)
+private val Graphite = Color(0xFF141414)
 
-private val GenieType = Typography().run {
-    copy(
-        displaySmall = displaySmall.copy(fontFamily = Display, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp),
-        headlineMedium = headlineMedium.copy(fontFamily = Display, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp),
-        titleLarge = titleLarge.copy(fontFamily = Display, fontWeight = FontWeight.SemiBold),
-    )
-}
-
-private val GenieColors = darkColorScheme(
-    primary = Ink.Amber, onPrimary = Ink.OnAmber,
-    secondary = Ink.Cream, onSecondary = Ink.Ground,
-    background = Ink.Ground, onBackground = Ink.Cream,
-    surface = Ink.Tray, onSurface = Ink.Cream,
-    surfaceVariant = Ink.Tray2, onSurfaceVariant = Ink.Muted,
-    surfaceContainerLowest = Ink.Ground, surfaceContainerLow = Ink.Tray,
-    surfaceContainer = Ink.Tray, surfaceContainerHigh = Ink.Tray2, surfaceContainerHighest = Ink.Tray2,
-    outline = Ink.Line, outlineVariant = Ink.Line,
-    error = Ink.Grease, onError = Ink.Cream,
-    inverseSurface = Ink.Cream, inverseOnSurface = Ink.Ground, inversePrimary = Ink.OnAmber,
+private val LightP = Palette(
+    body = Color(0xFFE6E5E1), panel = Paper, key = Color(0xFFD6D5D0),
+    ink = Graphite, sub = Color(0xFF5C5B57), hair = Color(0xFFC6C5C0),
+    solid = Graphite, onSolid = Paper, dark = false,
 )
+private val DarkP = Palette(
+    body = Color(0xFF121212), panel = Color(0xFF1C1C1C), key = Color(0xFF2A2A2A),
+    ink = Color(0xFFECEBE7), sub = Color(0xFF9B9A95), hair = Color(0xFF303030),
+    solid = Color(0xFFECEBE7), onSolid = Color(0xFF121212), dark = true,
+)
+
+val LocalP = staticCompositionLocalOf { DarkP }
+
+val Mono = FontFamily(
+    Font(R.font.mono_regular, FontWeight.Normal),
+    Font(R.font.mono_medium, FontWeight.Medium),
+    Font(R.font.mono_bold, FontWeight.Bold),
+)
+
+private val RO = Locale("ro")
+
+private fun mono(size: TextUnit, weight: FontWeight = FontWeight.Normal, track: Float = 0.04f) =
+    TextStyle(fontFamily = Mono, fontSize = size, fontWeight = weight, letterSpacing = (size.value * track).sp, fontFeatureSettings = "tnum")
+
+private val Tag = mono(10.sp, FontWeight.Medium, 0.12f)
+private val Body = mono(13.sp)
+private val BodyStrong = mono(14.sp, FontWeight.Medium)
+private val Readout = mono(34.sp, FontWeight.Medium, -0.02f)
 
 fun formatSize(b: Long): String = when {
-    b >= 1L shl 30 -> String.format(Locale("ro"), "%.1f GB", b / (1024.0 * 1024 * 1024))
-    b >= 1L shl 20 -> String.format(Locale("ro"), "%.1f MB", b / (1024.0 * 1024))
-    else -> "${b / 1024} KB"
+    b >= 1L shl 30 -> String.format(Locale.US, "%.1fGB", b / (1024.0 * 1024 * 1024))
+    b >= 1L shl 20 -> String.format(Locale.US, "%.1fMB", b / (1024.0 * 1024))
+    else -> "${b / 1024}KB"
 }
 
-// ───────────── semnele de creion gras ─────────────
+private fun pad(n: Int, w: Int = 3) = n.toString().padStart(w, '0')
+
+// ───────────── simboluri geometrice ─────────────
 
 enum class Mark { Cross, Ring, Arrow }
 
-private fun markPaths(kind: Mark, s: Size): List<Path> {
-    val w = s.width
-    val h = s.height
-    return when (kind) {
-        Mark.Cross -> listOf(
-            Path().apply { moveTo(.20f * w, .18f * h); quadraticTo(.54f * w, .44f * h, .80f * w, .82f * h) },
-            Path().apply { moveTo(.79f * w, .20f * h); quadraticTo(.44f * w, .52f * h, .22f * w, .80f * h) },
-        )
-        Mark.Ring -> listOf(Path().apply {
-            // o buclă trasă de mână, puțin peste o tură, ca pe o foaie de contact
-            val n = 56
-            for (i in 0..n) {
-                val t = i / n.toFloat()
-                val ang = -2.3 + t * 2 * PI * 1.08
-                val r = 0.36f + 0.022f * sin(t * PI * 3).toFloat() + 0.03f * t
-                val x = .5f * w + cos(ang).toFloat() * r * w
-                val y = .5f * h + sin(ang).toFloat() * r * h * 0.9f
-                if (i == 0) moveTo(x, y) else lineTo(x, y)
-            }
-        })
-        Mark.Arrow -> listOf(
-            Path().apply { moveTo(.50f * w, .86f * h); quadraticTo(.46f * w, .52f * h, .50f * w, .16f * h) },
-            Path().apply { moveTo(.28f * w, .38f * h); lineTo(.50f * w, .15f * h); lineTo(.72f * w, .37f * h) },
-        )
-    }
-}
-
-fun DrawScope.drawMark(kind: Mark, progress: Float, color: Color, strokePx: Float) {
+fun DrawScope.drawMark(kind: Mark, color: Color, strokePx: Float, progress: Float = 1f) {
     if (progress <= 0f) return
-    val measures = markPaths(kind, size).map { p -> PathMeasure().apply { setPath(p, false) } }
-    val lengths = measures.map { it.length }
-    var remaining = progress.coerceIn(0f, 1f) * lengths.sum()
-    val style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    for (i in measures.indices) {
-        if (remaining <= 0f) break
-        val seg = Path()
-        val l = min(remaining, lengths[i])
-        measures[i].getSegment(0f, l, seg, true)
-        drawPath(seg, color, style = style)
-        remaining -= l
+    val w = size.width
+    val h = size.height
+    val p = progress.coerceIn(0f, 1f)
+    when (kind) {
+        Mark.Cross -> {
+            val a = (p * 2f).coerceAtMost(1f)
+            val b = ((p - 0.5f) * 2f).coerceIn(0f, 1f)
+            drawLine(color, Offset(.2f * w, .2f * h), Offset((.2f + .6f * a) * w, (.2f + .6f * a) * h), strokePx, StrokeCap.Butt)
+            if (b > 0f) drawLine(color, Offset(.8f * w, .2f * h), Offset((.8f - .6f * b) * w, (.2f + .6f * b) * h), strokePx, StrokeCap.Butt)
+        }
+        Mark.Ring -> drawArc(
+            color, -90f, 360f * p, false,
+            topLeft = Offset(.18f * w, .18f * h),
+            size = Size(.64f * w, .64f * h),
+            style = Stroke(strokePx),
+        )
+        Mark.Arrow -> {
+            val a = (p * 1.6f).coerceAtMost(1f)
+            val b = ((p - 0.6f) / 0.4f).coerceIn(0f, 1f)
+            drawLine(color, Offset(.5f * w, .82f * h), Offset(.5f * w, (.82f - .62f * a) * h), strokePx, StrokeCap.Butt)
+            if (b > 0f) {
+                drawLine(color, Offset(.5f * w, .2f * h), Offset((.5f - .2f * b) * w, (.2f + .2f * b) * h), strokePx, StrokeCap.Butt)
+                drawLine(color, Offset(.5f * w, .2f * h), Offset((.5f + .2f * b) * w, (.2f + .2f * b) * h), strokePx, StrokeCap.Butt)
+            }
+        }
     }
 }
 
 @Composable
 fun MarkGlyph(kind: Mark, color: Color, size: Dp, stroke: Dp, progress: Float = 1f) {
-    Canvas(Modifier.size(size)) { drawMark(kind, progress, color, stroke.toPx()) }
+    Canvas(Modifier.size(size)) { drawMark(kind, color, stroke.toPx(), progress) }
 }
 
-private fun colorOf(kind: Mark) = when (kind) {
-    Mark.Cross -> Ink.Grease
-    Mark.Ring -> Ink.Cream
-    Mark.Arrow -> Ink.Amber
-}
+// ───────────── componente de bază ─────────────
 
 @Composable
-private fun UndoGlyph(color: Color) {
-    Canvas(Modifier.size(24.dp)) {
-        val w = size.width
-        val h = size.height
-        val st = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        drawPath(Path().apply {
-            moveTo(.26f * w, .44f * h)
-            cubicTo(.50f * w, .18f * h, .92f * w, .34f * h, .80f * w, .70f * h)
-            quadraticTo(.74f * w, .84f * h, .56f * w, .84f * h)
-        }, color, style = st)
-        drawPath(Path().apply {
-            moveTo(.34f * w, .22f * h); lineTo(.24f * w, .45f * h); lineTo(.48f * w, .52f * h)
-        }, color, style = st)
+private fun Label(text: String, color: Color = LocalP.current.sub, modifier: Modifier = Modifier) {
+    Text(text.uppercase(RO), style = Tag, color = color, modifier = modifier, maxLines = 1)
+}
+
+/** Tastă rotundă cu cursă: coboară peste „umbra” ei când e apăsată. */
+@Composable
+private fun RoundKey(
+    size: Dp,
+    color: Color,
+    enabled: Boolean,
+    description: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val p = LocalP.current
+    val haptic = LocalHapticFeedback.current
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val travel by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 1400f), label = "key")
+    Box(Modifier.size(width = size, height = size + 4.dp), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.offset(y = 4.dp).size(size).clip(CircleShape).background(if (p.dark) Color.Black else Color(0x33000000)))
+        Box(
+            Modifier.offset(y = (3.5f * travel).dp).size(size).clip(CircleShape)
+                .background(if (enabled) color else p.key.copy(alpha = 0.5f))
+                .clickable(
+                    interactionSource = src, indication = null, enabled = enabled,
+                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() },
+                )
+                .semantics { role = Role.Button; contentDescription = description },
+            contentAlignment = Alignment.Center,
+        ) { content() }
     }
 }
 
-/** Logo: bucla de păstrare în ambră, cu scânteia de la capătul firului. */
 @Composable
-fun GenieLogo(size: Dp) {
-    Canvas(Modifier.size(size)) {
-        drawMark(Mark.Ring, 1f, Ink.Amber, size.toPx() * 0.085f)
-        drawCircle(Ink.Cream, radius = size.toPx() * 0.055f, center = Offset(this.size.width * 0.80f, this.size.height * 0.20f))
-    }
+private fun PillKey(text: String, enabled: Boolean, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val haptic = LocalHapticFeedback.current
+    Box(
+        Modifier.height(34.dp).graphicsLayer { val s = if (pressed) 0.95f else 1f; scaleX = s; scaleY = s }
+            .clip(RoundedCornerShape(50)).background(if (enabled) Signal else Signal.copy(alpha = 0.4f))
+            .clickable(interactionSource = src, indication = null, enabled = enabled) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick()
+            }
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text.uppercase(RO), style = mono(11.sp, FontWeight.Bold, 0.08f), color = OnSignal) }
 }
 
 // ───────────── ecrane ─────────────
 
 @Composable
 fun AppScreen(a: MainActivity) {
-    MaterialTheme(colorScheme = GenieColors, typography = GenieType) {
-        Surface(Modifier.fillMaxSize(), color = Ink.Ground) {
-            if (!a.hasPerm) PermissionScreen(a) else MainScreen(a)
+    val p = if (isSystemInDarkTheme()) DarkP else LightP
+    val scheme = if (p.dark) darkColorScheme(
+        primary = Signal, onPrimary = OnSignal, background = p.body, surface = p.panel,
+        onSurface = p.ink, onBackground = p.ink, surfaceContainerLow = p.panel, surfaceContainer = p.panel,
+        surfaceContainerHigh = p.panel, outline = p.hair, onSurfaceVariant = p.sub,
+    ) else lightColorScheme(
+        primary = Signal, onPrimary = OnSignal, background = p.body, surface = p.panel,
+        onSurface = p.ink, onBackground = p.ink, surfaceContainerLow = p.panel, surfaceContainer = p.panel,
+        surfaceContainerHigh = p.panel, outline = p.hair, onSurfaceVariant = p.sub,
+    )
+    CompositionLocalProvider(LocalP provides p) {
+        MaterialTheme(colorScheme = scheme) {
+            Surface(Modifier.fillMaxSize(), color = p.body) {
+                if (!a.hasPerm) PermissionScreen(a) else MainScreen(a)
+            }
         }
     }
 }
 
 @Composable
+private fun Wordmark(size: TextUnit = 22.sp) {
+    val p = LocalP.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(Signal))
+        Spacer(Modifier.width(8.dp))
+        Text("genie", style = mono(size, FontWeight.Bold, -0.04f), color = p.ink)
+    }
+}
+
+@Composable
 private fun PermissionScreen(a: MainActivity) {
-    Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
+    val p = LocalP.current
+    Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 420.dp)) {
-            GenieLogo(56.dp)
+            Label("G-01 / sortator de galerie")
+            Spacer(Modifier.height(14.dp))
+            Wordmark(40.sp)
             Spacer(Modifier.height(28.dp))
-            Text("genie", style = MaterialTheme.typography.displaySmall, color = Ink.Cream)
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "Îți arăt galeria poză cu poză. Tragi la stânga ca s-o arunci, la dreapta ca s-o păstrezi, în sus ca s-o pui într-un album. Ții apăsat pe ea ca s-o vezi întreagă.",
-                style = MaterialTheme.typography.bodyLarge, color = Ink.Muted,
-            )
+            listOf(
+                "01" to "← la coș",
+                "02" to "↑ în album",
+                "03" to "→ păstrezi",
+                "04" to "ții apăsat = poza întreagă",
+            ).forEach { (n, t) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                    Text(n, style = Body, color = Signal, modifier = Modifier.width(36.dp))
+                    Text(t, style = Body, color = p.ink)
+                }
+            }
             Spacer(Modifier.height(10.dp))
             Text(
-                "La acces alege „Permite tot”. Cu „Selectează poze” văd doar ce bifezi.",
-                style = MaterialTheme.typography.bodyMedium, color = Ink.Faint,
+                "Nimic nu se execută până nu apeși APLICĂ. La acces alege „Permite tot”.",
+                style = mono(11.sp), color = p.sub,
             )
             Spacer(Modifier.height(32.dp))
-            Button(
-                onClick = { a.requestPerm() },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(16.dp),
-            ) { Text("Dă acces la galerie", style = MaterialTheme.typography.titleMedium) }
-            TextButton(onClick = { a.openAppSettings() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Deschide setările aplicației", color = Ink.Muted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RoundKey(64.dp, Signal, true, "Dă acces la galerie", { a.requestPerm() }) {
+                    MarkGlyph(Mark.Arrow, OnSignal, 26.dp, 2.5.dp)
+                }
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Label("acces galerie", p.ink)
+                    Text(
+                        "Setări aplicație", style = mono(11.sp), color = p.sub,
+                        modifier = Modifier.clickable { a.openAppSettings() }.padding(vertical = 4.dp),
+                    )
+                }
             }
         }
     }
@@ -303,9 +334,9 @@ private fun PermissionScreen(a: MainActivity) {
 
 private enum class Dir { Left, Right }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MainScreen(a: MainActivity) {
+    val p = LocalP.current
     var folderTarget by remember { mutableStateOf<MediaItem?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var fling by remember { mutableStateOf<Dir?>(null) }
@@ -318,21 +349,27 @@ private fun MainScreen(a: MainActivity) {
     }
 
     Scaffold(
-        containerColor = Ink.Ground,
-        snackbarHost = { SnackbarHost(snack) },
+        containerColor = p.body,
+        snackbarHost = {
+            SnackbarHost(snack) { d ->
+                Snackbar(containerColor = p.solid, contentColor = p.onSolid, shape = RoundedCornerShape(8.dp)) {
+                    Text(d.visuals.message, style = mono(12.sp))
+                }
+            }
+        },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             TopBar(a, onSettings = { showSettings = true })
 
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
                 when {
-                    a.loading -> CircularProgressIndicator(color = Ink.Amber, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                    a.loading -> Label("se încarcă…")
                     a.deck.isEmpty() -> EmptyState(a)
                     else -> {
                         val top = a.deck[0]
                         val next = a.deck.getOrNull(1)
                         if (next != null) key(next.id) {
-                            Photo(next, a, Modifier.fillMaxSize().graphicsLayer { scaleX = 0.96f; scaleY = 0.96f; alpha = 0.45f }, interactive = false)
+                            Photo(next, a, Modifier.fillMaxSize().graphicsLayer { scaleX = 0.97f; scaleY = 0.97f; alpha = 0.35f }, interactive = false)
                         }
                         key(top.id) {
                             SwipeCard(
@@ -350,13 +387,20 @@ private fun MainScreen(a: MainActivity) {
             val top = a.deck.firstOrNull()
             val idle = top != null && fling == null
             Row(
-                Modifier.fillMaxWidth().widthIn(max = 560.dp).align(Alignment.CenterHorizontally)
-                    .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.fillMaxWidth().widthIn(max = 520.dp).align(Alignment.CenterHorizontally)
+                    .padding(start = 28.dp, end = 28.dp, top = 18.dp, bottom = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
             ) {
-                ActionPill(Mark.Cross, "Coș", Ink.Grease.copy(alpha = 0.16f), Ink.Grease, idle, Modifier.weight(1f)) { fling = Dir.Left }
-                ActionPill(Mark.Arrow, "Album", Ink.Amber, Ink.OnAmber, top != null, Modifier.weight(1f)) { folderTarget = top }
-                ActionPill(Mark.Ring, "Păstrez", Ink.Cream, Ink.Ground, idle, Modifier.weight(1f)) { fling = Dir.Right }
+                KeyWithLabel("01", "coș") {
+                    RoundKey(68.dp, p.key, idle, "Aruncă la coș", { fling = Dir.Left }) { MarkGlyph(Mark.Cross, p.ink, 26.dp, 2.5.dp) }
+                }
+                KeyWithLabel("02", "album") {
+                    RoundKey(68.dp, Signal, top != null, "Mută într-un album", { folderTarget = top }) { MarkGlyph(Mark.Arrow, OnSignal, 26.dp, 2.5.dp) }
+                }
+                KeyWithLabel("03", "păstrez") {
+                    RoundKey(68.dp, p.solid, idle, "Păstrează", { fling = Dir.Right }) { MarkGlyph(Mark.Ring, p.onSolid, 26.dp, 2.5.dp) }
+                }
             }
         }
     }
@@ -369,95 +413,79 @@ private fun MainScreen(a: MainActivity) {
 }
 
 @Composable
-private fun TopBar(a: MainActivity, onSettings: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(64.dp).padding(start = 6.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = { a.undo() }, enabled = a.undoCount > 0) {
-            UndoGlyph(if (a.undoCount > 0) Ink.Cream else Ink.Line)
-        }
-        Spacer(Modifier.width(4.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                if (a.loading) "–" else "${a.deck.size}",
-                style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = Tnum),
-                color = Ink.Cream,
-            )
+private fun KeyWithLabel(n: String, label: String, key: @Composable () -> Unit) {
+    val p = LocalP.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        key()
+        Spacer(Modifier.height(10.dp))
+        Row {
+            Text(n, style = Tag, color = Signal)
             Spacer(Modifier.width(6.dp))
-            Text("rămase", style = MaterialTheme.typography.labelLarge, color = Ink.Faint, modifier = Modifier.padding(bottom = 5.dp))
-        }
-        Spacer(Modifier.weight(1f))
-        AnimatedVisibility(a.pending.isNotEmpty(), enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f)) {
-            Button(
-                onClick = { a.applyPending() },
-                enabled = !a.busy,
-                shape = RoundedCornerShape(50),
-                contentPadding = PaddingValues(horizontal = 18.dp),
-                modifier = Modifier.height(40.dp),
-            ) {
-                Text(
-                    if (a.busy) "Lucrez…" else "Aplică · ${a.pending.size}",
-                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = Tnum, fontWeight = FontWeight.SemiBold),
-                )
-            }
-        }
-        IconButton(onClick = onSettings) {
-            Icon(Icons.Outlined.Settings, contentDescription = "Setări", tint = Ink.Muted)
+            Label(label, p.sub)
         }
     }
 }
 
 @Composable
-private fun ActionPill(
-    kind: Mark,
-    label: String,
-    container: Color,
-    content: Color,
-    enabled: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    val haptic = LocalHapticFeedback.current
-    val press = remember { MutableInteractionSource() }
-    val pressed by press.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, spring(dampingRatio = 0.6f, stiffness = 900f), label = "press")
-    Button(
-        onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() },
-        enabled = enabled,
-        interactionSource = press,
-        modifier = modifier.height(58.dp).graphicsLayer { scaleX = scale; scaleY = scale },
-        shape = RoundedCornerShape(50),
-        contentPadding = PaddingValues(horizontal = 8.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = container, contentColor = content,
-            disabledContainerColor = Ink.Tray, disabledContentColor = Ink.Line,
-        ),
-    ) {
-        MarkGlyph(kind, if (enabled) content else Ink.Line, 18.dp, 2.6.dp)
-        Spacer(Modifier.width(6.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
-            maxLines = 1,
-        )
+private fun TopBar(a: MainActivity, onSettings: () -> Unit) {
+    val p = LocalP.current
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Wordmark()
+            Spacer(Modifier.weight(1f))
+            AnimatedVisibility(a.pending.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                PillKey(if (a.busy) "lucrez…" else "aplică ${pad(a.pending.size)}", !a.busy) { a.applyPending() }
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).clickable { onSettings() }
+                    .semantics { role = Role.Button; contentDescription = "Setări" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    repeat(3) { Box(Modifier.size(4.dp).clip(CircleShape).background(p.ink)) }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(if (a.loading) "----" else pad(a.deck.size, 4), style = Readout, color = p.ink)
+            Spacer(Modifier.width(8.dp))
+            Label("rămase", modifier = Modifier.padding(bottom = 7.dp))
+            Spacer(Modifier.weight(1f))
+            val canUndo = a.undoCount > 0
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).border(1.dp, if (canUndo) p.ink else p.hair, RoundedCornerShape(50))
+                    .clickable(enabled = canUndo) { a.undo() }
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                    .semantics { role = Role.Button; contentDescription = "Anulează ultima decizie" },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("↶", style = mono(12.sp, FontWeight.Bold), color = if (canUndo) p.ink else p.hair)
+                Spacer(Modifier.width(6.dp))
+                Label("undo", if (canUndo) p.ink else p.hair)
+            }
+        }
     }
 }
 
 @Composable
 private fun EmptyState(a: MainActivity) {
+    val p = LocalP.current
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-        MarkGlyph(Mark.Ring, Ink.Cream, 72.dp, 5.dp)
-        Spacer(Modifier.height(20.dp))
-        Text("Ai trecut prin tot.", style = MaterialTheme.typography.titleLarge, color = Ink.Cream)
+        MarkGlyph(Mark.Ring, p.ink, 56.dp, 3.dp)
+        Spacer(Modifier.height(18.dp))
+        Label("gata", p.ink)
         Spacer(Modifier.height(6.dp))
         Text(
-            if (a.pending.isEmpty()) "Pozele noi apar aici când le faci."
-            else "Apasă „Aplică” ca să se execute cele ${a.pending.size} decizii.",
-            style = MaterialTheme.typography.bodyMedium, color = Ink.Muted,
+            if (a.pending.isEmpty()) "Nimic de sortat. Pozele noi apar aici."
+            else "Apasă APLICĂ pentru cele ${a.pending.size} decizii.",
+            style = mono(12.sp), color = p.sub,
         )
     }
 }
+
+private data class Indicator(val code: String, val label: String, val bg: Color, val fg: Color)
 
 @Composable
 private fun SwipeCard(
@@ -469,6 +497,7 @@ private fun SwipeCard(
     onRight: () -> Unit,
     onUp: () -> Unit,
 ) {
+    val p = LocalP.current
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val ctx = LocalContext.current
@@ -487,21 +516,18 @@ private fun SwipeCard(
 
         suspend fun flyOut(target: Float, then: () -> Unit) {
             if (!noMotion) {
-                animate(dx, target, animationSpec = tween(240, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) { v, _ -> dx = v }
+                animate(dx, target, animationSpec = tween(220, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) { v, _ -> dx = v }
             }
             then()
         }
 
         LaunchedEffect(fling) {
             val f = fling ?: return@LaunchedEffect
-            // butoanele trag semnul la fel ca degetul, apoi aruncă poza
             if (!noMotion) {
                 val to = if (f == Dir.Left) -xThr * 1.05f else xThr * 1.05f
-                animate(0f, to, animationSpec = tween(180)) { v, _ -> dx = v }
+                animate(0f, to, animationSpec = tween(160)) { v, _ -> dx = v }
             }
             flyOut(if (f == Dir.Left) -w * 1.4f else w * 1.4f) {
-                // întâi resetăm cererea, apoi decizia, fără suspendare între ele,
-                // ca următoarea poză să nu moștenească gestul
                 onFlingDone()
                 if (f == Dir.Left) onLeft() else onRight()
             }
@@ -517,7 +543,7 @@ private fun SwipeCard(
                 .graphicsLayer {
                     translationX = dx
                     translationY = dy.coerceAtMost(0f) * 0.6f
-                    rotationZ = (dx / w) * 8f
+                    rotationZ = (dx / w) * 6f
                 }
                 .pointerInput(item.id, w, h) {
                     detectDragGestures(
@@ -554,7 +580,6 @@ private fun SwipeCard(
         ) {
             Photo(item, a, Modifier.fillMaxSize())
 
-            // semnul se desenează pe poză pe măsură ce tragi
             val kind = when {
                 pLeft > 0f -> Mark.Cross
                 pRight > 0f -> Mark.Ring
@@ -562,68 +587,42 @@ private fun SwipeCard(
                 else -> null
             }
             if (kind != null) {
-                val p = maxOf(pLeft, pRight, pUp)
-                Canvas(Modifier.align(Alignment.Center).size(200.dp)) {
-                    drawMark(kind, p, colorOf(kind).copy(alpha = 0.95f), 14.dp.toPx())
+                val prog = maxOf(pLeft, pRight, pUp)
+                val ind = when (kind) {
+                    Mark.Cross -> Indicator("01", "coș", Graphite, Paper)
+                    Mark.Ring -> Indicator("03", "păstrez", Paper, Graphite)
+                    Mark.Arrow -> Indicator("02", "album", Signal, OnSignal)
                 }
-                val label = when (kind) {
-                    Mark.Cross -> "La coș"
-                    Mark.Ring -> "Păstrez"
-                    Mark.Arrow -> "În album"
+                Column(
+                    Modifier.align(Alignment.Center).graphicsLayer { alpha = 0.35f + 0.65f * prog },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.size(132.dp).clip(CircleShape).background(ind.bg), contentAlignment = Alignment.Center) {
+                        MarkGlyph(kind, ind.fg, 72.dp, 5.dp, prog)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Box(Modifier.clip(RoundedCornerShape(4.dp)).background(ind.bg).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                        Text("${ind.code} ${ind.label.uppercase(RO)}", style = mono(11.sp, FontWeight.Bold, 0.1f), color = ind.fg)
+                    }
                 }
-                Text(
-                    label,
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = Display, fontWeight = FontWeight.SemiBold),
-                    color = colorOf(kind),
-                    modifier = Modifier.align(Alignment.Center).padding(top = 250.dp).graphicsLayer { alpha = p },
-                )
             }
         }
     }
 }
 
-// Developare: din ambră întunecată (ca hârtia în tavă) până la culorile reale.
-private val DEV_START = floatArrayOf(
-    .393f * .5f, .769f * .5f, .189f * .5f, 0f, 0f,
-    .349f * .42f, .686f * .42f, .168f * .42f, 0f, 0f,
-    .272f * .3f, .534f * .3f, .131f * .3f, 0f, 0f,
-    0f, 0f, 0f, 1f, 0f,
-)
-private val IDENTITY = floatArrayOf(
-    1f, 0f, 0f, 0f, 0f,
-    0f, 1f, 0f, 0f, 0f,
-    0f, 0f, 1f, 0f, 0f,
-    0f, 0f, 0f, 1f, 0f,
-)
-
-private fun developFilter(t: Float): ColorFilter? {
-    if (t >= 1f) return null
-    val m = FloatArray(20) { i -> DEV_START[i] + (IDENTITY[i] - DEV_START[i]) * t }
-    return ColorFilter.colorMatrix(ColorMatrix(m))
-}
-
 @Composable
 private fun Photo(item: MediaItem, a: MainActivity, modifier: Modifier, interactive: Boolean = true) {
+    val p = LocalP.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var peek by remember { mutableStateOf(false) }
-    val noMotion = remember {
-        AndroidSettings.Global.getFloat(ctx.contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
-    // doar poza de sus se developează; cea din spate stă deja „developată”, doar estompată
-    val dev = remember(item.id) { Animatable(if (interactive && !noMotion) 0f else 1f) }
-    var loaded by remember(item.id) { mutableStateOf(false) }
-    LaunchedEffect(loaded) {
-        if (loaded && dev.value < 1f) dev.animateTo(1f, tween(300, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
-    }
     val date = remember(item.dateSec) {
-        SimpleDateFormat("d MMM yyyy", Locale("ro")).format(Date(item.dateSec * 1000))
+        SimpleDateFormat("yyyy.MM.dd", Locale.US).format(Date(item.dateSec * 1000))
     }
     Box(
-        modifier.clip(RoundedCornerShape(28.dp)).background(Ink.Tray)
+        modifier.clip(RoundedCornerShape(14.dp)).background(p.panel)
             .then(
                 if (!interactive) Modifier else Modifier.pointerInput(item.id) {
-                    // ține apăsat: vezi poza întreagă, fără margini tăiate
                     detectTapGestures(onPress = {
                         val job = scope.launch { delay(220); peek = true }
                         tryAwaitRelease()
@@ -638,31 +637,29 @@ private fun Photo(item: MediaItem, a: MainActivity, modifier: Modifier, interact
             contentDescription = item.name,
             imageLoader = a.imageLoader,
             contentScale = if (peek) ContentScale.Fit else ContentScale.Crop,
-            colorFilter = developFilter(dev.value),
-            onSuccess = { loaded = true },
-            onError = { loaded = true },
             modifier = Modifier.fillMaxSize(),
         )
+        if (!peek) {
+            Chip(date, Modifier.align(Alignment.TopStart).padding(10.dp))
+            Chip(formatSize(item.size) + if (item.isVideo) " · VIDEO" else "", Modifier.align(Alignment.TopEnd).padding(10.dp))
+            Chip(item.relPath.trimEnd('/').substringAfterLast('/').ifEmpty { "—" }, Modifier.align(Alignment.BottomStart).padding(10.dp))
+        }
         if (item.isVideo && !peek) {
             Box(
-                Modifier.align(Alignment.Center).size(64.dp).clip(CircleShape)
-                    .background(Ink.Ground.copy(alpha = 0.72f))
-                    .clickable(enabled = interactive) { a.openExternal(item) },
+                Modifier.align(Alignment.Center).size(60.dp).clip(CircleShape)
+                    .background(Color(0xCC141414))
+                    .clickable(enabled = interactive) { a.openExternal(item) }
+                    .semantics { role = Role.Button; contentDescription = "Redă video" },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.PlayArrow, contentDescription = "Redă video", tint = Ink.Cream, modifier = Modifier.size(32.dp)) }
+            ) { Text("▶", style = mono(18.sp, FontWeight.Bold), color = Paper) }
         }
-        if (!peek) Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Ink.Ground.copy(alpha = 0.85f))))
-                .padding(start = 20.dp, end = 20.dp, top = 44.dp, bottom = 16.dp),
-        ) {
-            Text(
-                "$date  ·  ${formatSize(item.size)}${if (item.isVideo) "  ·  video" else ""}",
-                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = Tnum),
-                color = Ink.Cream,
-            )
-            Text(item.relPath.trimEnd('/'), style = MaterialTheme.typography.labelMedium, color = Ink.Muted)
-        }
+    }
+}
+
+@Composable
+private fun Chip(text: String, modifier: Modifier) {
+    Box(modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xB3141414)).padding(horizontal = 7.dp, vertical = 4.dp)) {
+        Text(text.uppercase(RO), style = mono(10.sp, FontWeight.Medium, 0.06f), color = Paper, maxLines = 1)
     }
 }
 
@@ -670,250 +667,228 @@ private fun Photo(item: MediaItem, a: MainActivity, modifier: Modifier, interact
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val p = LocalP.current
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss, sheetState = state, containerColor = p.panel,
+        shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+        dragHandle = {
+            Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 32.dp, height = 3.dp).clip(RoundedCornerShape(2.dp)).background(p.hair))
+        },
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) { content() }
+    }
+}
+
+@Composable
+private fun SheetHeader(code: String, title: String) {
+    val p = LocalP.current
+    Row(Modifier.padding(horizontal = 22.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom) {
+        Text(code, style = Tag, color = Signal, modifier = Modifier.padding(bottom = 3.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(title, style = mono(20.sp, FontWeight.Bold, -0.02f), color = p.ink)
+    }
+}
+
+@Composable
+private fun Hairline() {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(1.dp).background(LocalP.current.hair))
+}
+
+@Composable
+private fun IndexRow(index: Int, text: String, trailing: (@Composable () -> Unit)? = null, onClick: (() -> Unit)?) {
+    val p = LocalP.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(pad(index, 2), style = Tag, color = p.sub, modifier = Modifier.width(34.dp))
+        Text(text, style = BodyStrong, color = p.ink, modifier = Modifier.weight(1f), maxLines = 1)
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun MonoField(value: String, onChange: (String) -> Unit, placeholder: String, onDone: () -> Unit, modifier: Modifier) {
+    val p = LocalP.current
+    Box(
+        modifier.height(48.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, p.ink, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (value.isEmpty()) Text(placeholder, style = BodyStrong, color = p.sub)
+        BasicTextField(
+            value = value, onValueChange = onChange, singleLine = true,
+            textStyle = BodyStrong.copy(color = p.ink),
+            cursorBrush = SolidColor(Signal),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { onDone() }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
 private fun FolderSheet(a: MainActivity, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val p = LocalP.current
     var creating by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     fun create() {
         val made = a.addFolder(name) ?: return
-        name = ""
-        creating = false
+        name = ""; creating = false
         onPick(made)
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Ink.Tray) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
-            Text(
-                "Mută în album",
-                style = MaterialTheme.typography.titleLarge, color = Ink.Cream,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-            )
-            Spacer(Modifier.height(10.dp))
-
-            if (!creating) {
-                ListItem(
-                    headlineContent = { Text("Album nou", color = Ink.Amber, style = MaterialTheme.typography.titleMedium) },
-                    leadingContent = { Icon(Icons.Outlined.Add, contentDescription = null, tint = Ink.Amber) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable { creating = true }.padding(horizontal = 8.dp),
-                )
-            } else {
-                LaunchedEffect(Unit) { focus.requestFocus() }
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedTextField(
-                        value = name, onValueChange = { name = it },
-                        placeholder = { Text("Numele albumului") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { create() }),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Ink.Amber, unfocusedBorderColor = Ink.Line, cursorColor = Ink.Amber,
-                        ),
-                        modifier = Modifier.weight(1f).focusRequester(focus),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Button(
-                        onClick = { create() },
-                        enabled = name.isNotBlank(),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.height(56.dp),
-                    ) { Text("Creează") }
+    Sheet(onDismiss) {
+        SheetHeader("02", "Album")
+        Spacer(Modifier.height(6.dp))
+        if (!creating) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { creating = true }.padding(horizontal = 22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(22.dp).clip(CircleShape).background(Signal), contentAlignment = Alignment.Center) {
+                    Text("+", style = mono(14.sp, FontWeight.Bold), color = OnSignal)
                 }
+                Spacer(Modifier.width(12.dp))
+                Label("album nou", p.ink)
             }
-            HorizontalDivider(color = Ink.Line, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
-
-            LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                items(a.folders.toList(), key = { it }) { f ->
-                    ListItem(
-                        headlineContent = { Text(f, style = MaterialTheme.typography.titleMedium, color = Ink.Cream) },
-                        leadingContent = { MarkGlyph(Mark.Arrow, Ink.Amber, 22.dp, 2.4.dp) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable { onPick(f) }.padding(horizontal = 8.dp),
-                    )
-                }
+        } else {
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                MonoField(name, { name = it }, "Nume album", { create() }, Modifier.weight(1f).focusRequester(focus))
+                Spacer(Modifier.width(10.dp))
+                PillKey("creează", name.isNotBlank()) { create() }
+            }
+        }
+        Hairline()
+        LazyColumn(Modifier.heightIn(max = 460.dp)) {
+            itemsIndexed(a.folders.toList(), key = { _, f -> f }) { i, f ->
+                IndexRow(i + 1, f, trailing = { MarkGlyph(Mark.Arrow, p.sub, 16.dp, 1.6.dp) }) { onPick(f) }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsSheet(a: MainActivity, onDismiss: () -> Unit) {
+    val p = LocalP.current
     var newName by remember { mutableStateOf("") }
     var confirmReset by remember { mutableStateOf(false) }
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val rowColors = ListItemDefaults.colors(containerColor = Color.Transparent)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Ink.Tray) {
-        LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    Sheet(onDismiss) {
+        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
             item {
-                Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GenieLogo(28.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Text("genie", style = MaterialTheme.typography.headlineMedium, color = Ink.Cream)
-                }
-                SectionTitle("Albume")
+                SheetHeader("00", "Setări")
+                Label("albume", modifier = Modifier.padding(start = 22.dp, top = 12.dp, bottom = 4.dp))
+                Hairline()
             }
-            items(a.folders.toList(), key = { it }) { f ->
-                ListItem(
-                    headlineContent = { Text(f, color = Ink.Cream) },
-                    trailingContent = {
-                        IconButton(onClick = { a.removeFolder(f) }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Scoate $f", tint = Ink.Faint)
-                        }
-                    },
-                    colors = rowColors,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
+            itemsIndexed(a.folders.toList(), key = { _, f -> f }) { i, f ->
+                IndexRow(i + 1, f, trailing = {
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape).clickable { a.removeFolder(f) }
+                            .semantics { role = Role.Button; contentDescription = "Scoate $f" },
+                        contentAlignment = Alignment.Center,
+                    ) { MarkGlyph(Mark.Cross, p.sub, 14.dp, 1.6.dp) }
+                }, onClick = null)
             }
             item {
-                Row(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = newName, onValueChange = { newName = it },
-                        placeholder = { Text("Album nou") }, singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { a.addFolder(newName); newName = "" }),
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Ink.Amber, unfocusedBorderColor = Ink.Line, cursorColor = Ink.Amber),
-                        modifier = Modifier.weight(1f),
-                    )
+                Row(Modifier.padding(horizontal = 22.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MonoField(newName, { newName = it }, "Album nou", { a.addFolder(newName); newName = "" }, Modifier.weight(1f))
                     Spacer(Modifier.width(10.dp))
-                    Button(
-                        onClick = { a.addFolder(newName); newName = "" },
-                        enabled = newName.isNotBlank(),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.height(56.dp),
-                    ) { Text("Adaugă") }
+                    PillKey("adaugă", newName.isNotBlank()) { a.addFolder(newName); newName = "" }
                 }
                 Text(
-                    "Albumele scoase dispar doar din listă. Pozele mutate deja rămân în galerie.",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.Faint,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
+                    "Scos din listă nu înseamnă șters. Pozele mutate rămân în galerie.",
+                    style = mono(10.sp), color = p.sub, modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
                 )
 
-                SectionTitle("Sortare")
-                ListItem(
-                    headlineContent = { Text("Cele mai vechi primele", color = Ink.Cream) },
-                    trailingContent = {
-                        Switch(
-                            checked = a.oldestFirst, onCheckedChange = { a.setOldest(it) },
-                            colors = SwitchDefaults.colors(checkedTrackColor = Ink.Amber, checkedThumbColor = Ink.OnAmber),
-                        )
-                    },
-                    colors = rowColors, modifier = Modifier.padding(horizontal = 8.dp),
-                )
-                ListItem(
-                    headlineContent = { Text("Fără confirmări la Aplică", color = Ink.Cream) },
-                    supportingContent = {
-                        Text(
-                            if (a.canManageMedia) "Activat" else "Android cere acum confirmare la fiecare lot. Activează „Gestionare media”.",
-                            color = Ink.Muted,
-                        )
-                    },
-                    trailingContent = {
-                        if (!a.canManageMedia) TextButton(onClick = { a.openManageMedia() }) { Text("Activează") }
-                        else MarkGlyph(Mark.Ring, Ink.Cream, 22.dp, 2.4.dp)
-                    },
-                    colors = rowColors, modifier = Modifier.padding(horizontal = 8.dp),
-                )
+                Label("sortare", modifier = Modifier.padding(start = 22.dp, top = 22.dp, bottom = 4.dp))
+                Hairline()
+                ToggleRow("Cele mai vechi primele", a.oldestFirst) { a.setOldest(!a.oldestFirst) }
+                ToggleRow(
+                    if (a.canManageMedia) "Fără confirmări: activ" else "Fără confirmări la APLICĂ",
+                    a.canManageMedia,
+                ) { if (!a.canManageMedia) a.openManageMedia() }
 
-                SectionTitle("Decizii")
+                Label("decizii", modifier = Modifier.padding(start = 22.dp, top = 22.dp, bottom = 4.dp))
+                Hairline()
                 if (a.pending.isNotEmpty()) {
-                    ListItem(
-                        headlineContent = { Text("Renunță la cele ${a.pending.size} neaplicate", color = Ink.Cream) },
-                        supportingContent = { Text("Pozele revin în pachet, nimic nu se șterge", color = Ink.Muted) },
-                        colors = rowColors,
-                        modifier = Modifier.clickable { a.clearPending() }.padding(horizontal = 8.dp),
+                    IndexRow(1, "Renunță la ${a.pending.size} neaplicate") { a.clearPending() }
+                }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                        .clickable { if (confirmReset) { a.resetKept(); confirmReset = false } else confirmReset = true }
+                        .padding(horizontal = 22.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (confirmReset) "Apasă iar: reia toată galeria" else "Arată din nou pozele păstrate",
+                        style = BodyStrong, color = if (confirmReset) Signal else p.ink,
                     )
                 }
-                ListItem(
-                    headlineContent = {
-                        Text(
-                            if (confirmReset) "Apasă din nou ca să reiei toată galeria" else "Arată din nou pozele păstrate",
-                            color = if (confirmReset) Ink.Grease else Ink.Cream,
-                        )
-                    },
-                    colors = rowColors,
-                    modifier = Modifier.clickable {
-                        if (confirmReset) { a.resetKept(); confirmReset = false } else confirmReset = true
-                    }.padding(horizontal = 8.dp),
-                )
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Comutator ca un LED pe aparat: punct portocaliu aprins / gol. */
+@Composable
+private fun ToggleRow(text: String, on: Boolean, onClick: () -> Unit) {
+    val p = LocalP.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onClick() }.padding(horizontal = 22.dp)
+            .semantics { role = Role.Switch },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = BodyStrong, color = p.ink, modifier = Modifier.weight(1f))
+        Box(
+            Modifier.size(14.dp).clip(CircleShape)
+                .background(if (on) Signal else Color.Transparent)
+                .border(1.5.dp, if (on) Signal else p.sub, CircleShape),
+        )
+    }
+}
+
 @Composable
 private fun SummarySheet(sum: Summary, onDismiss: () -> Unit) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Ink.Tray) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 20.dp)) {
+    val p = LocalP.current
+    Sheet(onDismiss) {
+        SheetHeader("--", "Raport")
+        Column(Modifier.padding(horizontal = 22.dp)) {
             if (sum.trashed > 0) {
-                Text(
-                    formatSize(sum.bytes),
-                    style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = Tnum),
-                    color = Ink.Cream,
-                )
-                Text("eliberați din galerie", style = MaterialTheme.typography.titleMedium, color = Ink.Muted)
+                Spacer(Modifier.height(10.dp))
+                Text(formatSize(sum.bytes), style = mono(48.sp, FontWeight.Medium, -0.03f), color = p.ink)
+                Label("eliberați")
                 Spacer(Modifier.height(18.dp))
-                SummaryRow(Mark.Cross, Ink.Grease, "La coș", sum.trashed)
-                Text(
-                    "Se pot recupera 30 de zile din coșul Android.",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.Faint,
-                    modifier = Modifier.padding(start = 36.dp, bottom = 6.dp),
-                )
-            } else {
-                Text("Albume la zi", style = MaterialTheme.typography.headlineMedium, color = Ink.Cream)
-                Spacer(Modifier.height(14.dp))
             }
-            sum.perFolder.forEach { (folder, n) -> SummaryRow(Mark.Arrow, Ink.Amber, folder, n) }
-            if (sum.failed > 0) {
-                Text(
-                    "${sum.failed} nu s-au putut muta (de obicei există deja un fișier cu același nume). Au rămas pe loc.",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.padding(top = 8.dp),
-                )
+        }
+        Hairline()
+        if (sum.trashed > 0) ReportRow("01", "coș", sum.trashed)
+        sum.perFolder.forEach { (f, n) -> ReportRow("02", f, n) }
+        Hairline()
+        Column(Modifier.padding(horizontal = 22.dp, vertical = 10.dp)) {
+            if (sum.trashed > 0) Text("Coșul Android păstrează pozele 30 de zile.", style = mono(10.sp), color = p.sub)
+            if (sum.failed > 0) Text("${sum.failed} nu s-au putut muta (nume duplicat). Au rămas pe loc.", style = mono(10.sp), color = p.sub)
+            if (sum.canceled && sum.left > 0) Text("Anulat la mijloc: ${sum.left} decizii în așteptare.", style = mono(10.sp), color = p.sub)
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                PillKey("ok", true) { onDismiss() }
             }
-            if (sum.canceled && sum.left > 0) {
-                Text(
-                    "Ai anulat la mijloc. ${sum.left} decizii au rămas în așteptare.",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-            Spacer(Modifier.height(22.dp))
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = Ink.Cream, contentColor = Ink.Ground),
-            ) { Text("Gata", style = MaterialTheme.typography.titleMedium.copy(fontFamily = Display, fontWeight = FontWeight.SemiBold)) }
         }
     }
 }
 
 @Composable
-private fun SummaryRow(kind: Mark, color: Color, label: String, n: Int) {
-    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-        MarkGlyph(kind, color, 22.dp, 2.4.dp)
-        Spacer(Modifier.width(14.dp))
-        Text(label, style = MaterialTheme.typography.titleMedium, color = Ink.Cream, modifier = Modifier.weight(1f))
-        Text("$n", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = Tnum), color = Ink.Muted)
+private fun ReportRow(code: String, label: String, n: Int) {
+    val p = LocalP.current
+    Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(code, style = Tag, color = Signal, modifier = Modifier.width(34.dp))
+        Text(label.uppercase(RO), style = mono(12.sp, FontWeight.Medium, 0.06f), color = p.ink, modifier = Modifier.weight(1f))
+        Text(pad(n), style = mono(16.sp, FontWeight.Medium), color = p.ink)
     }
 }
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = Ink.Amber,
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 4.dp),
-    )
-}
-
