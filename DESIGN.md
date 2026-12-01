@@ -27,13 +27,14 @@ One accent. Red appears only as the X mark: no storage-panic colour.
 
 ## Signature: the grease-pencil marks
 
-Three hand-drawn strokes in `Ui.kt` (`Mark`): **Cross** (trash, Grease), **Ring** (keep, Cream), **Arrow** (album, Amber). While dragging, the mark is traced over the photo in proportion to the distance to the threshold; a haptic tick fires when crossing it. The same marks are the bottom buttons and the list icons, so the iconography is one system. Logo: the Ring in Amber with a Cream spark at the end of the stroke.
+Three hand-drawn strokes in `Ui.kt` (`Mark`): **Cross** (trash, Grease), **Ring** (keep, Cream), **Arrow** (album, Amber). While dragging, the mark is traced over the photo in proportion to the distance to the threshold; a haptic tick fires when crossing it. The same marks lead the bottom pills and the list icons, so the iconography is one system. Logo: the Ring in Amber with a Cream spark at the end of the stroke.
 
 ## Layout
 
 - Top bar (64dp): undo, remaining count, an Amber "Aplică · N" pill that appears only when decisions are queued, settings.
-- Photo: full width minus 10dp gutters, 24dp corners, `ContentScale.Fit` on Tray, metadata on a bottom scrim.
-- Bottom: three 64dp tonal icon buttons, 28dp apart.
+- Photo: full width minus 10dp gutters, 28dp corners, `ContentScale.Crop` to fill the card; press and hold (220ms) switches to `Fit` to see the whole frame. Metadata on a bottom scrim.
+- Bottom: three equal 58dp pills with mark + label: Coș (Grease text on 16% Grease), Album (Amber fill), Păstrez (Cream fill). Max row width 560dp.
+- After Apply: a summary sheet with freed space in the display face, trash count, and per-album counts. No points, streaks or medals, by decision.
 - Album picker and settings are Material modal bottom sheets. "Album nou" is the first row of the picker and files the photo into the new album immediately.
 
 ## Motion
