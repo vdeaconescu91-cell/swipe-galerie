@@ -279,13 +279,19 @@ fun AppScreen(a: MainActivity) {
     }
 }
 
+/** Wordmark: „genie” cu punctul lui i înlocuit de LED-ul portocaliu. */
 @Composable
 private fun Wordmark(size: TextUnit = 22.sp) {
     val p = LocalP.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(Signal))
-        Spacer(Modifier.width(8.dp))
-        Text("genie", style = mono(size, FontWeight.Bold, -0.04f), color = p.ink)
+    val style = mono(size, FontWeight.Bold, -0.04f)
+    val dot = (size.value * 0.22f).dp
+    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.semantics { contentDescription = "genie" }) {
+        Text("gen", style = style, color = p.ink)
+        Box(contentAlignment = Alignment.TopCenter) {
+            Text("ı", style = style, color = p.ink)
+            Box(Modifier.offset(x = (size.value * 0.027f).dp, y = (size.value * 0.106f).dp).size(dot).clip(CircleShape).background(Signal))
+        }
+        Text("e", style = style, color = p.ink)
     }
 }
 
