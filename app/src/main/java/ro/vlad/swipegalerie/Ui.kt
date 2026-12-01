@@ -3,7 +3,9 @@ package ro.vlad.swipegalerie
 import android.provider.Settings as AndroidSettings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -31,6 +33,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -85,6 +89,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -412,10 +418,15 @@ private fun ActionPill(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, spring(dampingRatio = 0.6f, stiffness = 900f), label = "press")
     Button(
-        onClick = onClick,
+        onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() },
         enabled = enabled,
-        modifier = modifier.height(58.dp),
+        interactionSource = press,
+        modifier = modifier.height(58.dp).graphicsLayer { scaleX = scale; scaleY = scale },
         shape = RoundedCornerShape(50),
         contentPadding = PaddingValues(horizontal = 8.dp),
         colors = ButtonDefaults.buttonColors(
@@ -571,11 +582,40 @@ private fun SwipeCard(
     }
 }
 
+// Developare: din ambră întunecată (ca hârtia în tavă) până la culorile reale.
+private val DEV_START = floatArrayOf(
+    .393f * .5f, .769f * .5f, .189f * .5f, 0f, 0f,
+    .349f * .42f, .686f * .42f, .168f * .42f, 0f, 0f,
+    .272f * .3f, .534f * .3f, .131f * .3f, 0f, 0f,
+    0f, 0f, 0f, 1f, 0f,
+)
+private val IDENTITY = floatArrayOf(
+    1f, 0f, 0f, 0f, 0f,
+    0f, 1f, 0f, 0f, 0f,
+    0f, 0f, 1f, 0f, 0f,
+    0f, 0f, 0f, 1f, 0f,
+)
+
+private fun developFilter(t: Float): ColorFilter? {
+    if (t >= 1f) return null
+    val m = FloatArray(20) { i -> DEV_START[i] + (IDENTITY[i] - DEV_START[i]) * t }
+    return ColorFilter.colorMatrix(ColorMatrix(m))
+}
+
 @Composable
 private fun Photo(item: MediaItem, a: MainActivity, modifier: Modifier, interactive: Boolean = true) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var peek by remember { mutableStateOf(false) }
+    val noMotion = remember {
+        AndroidSettings.Global.getFloat(ctx.contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+    // doar poza de sus se developează; cea din spate stă deja „developată”, doar estompată
+    val dev = remember(item.id) { Animatable(if (interactive && !noMotion) 0f else 1f) }
+    var loaded by remember(item.id) { mutableStateOf(false) }
+    LaunchedEffect(loaded) {
+        if (loaded && dev.value < 1f) dev.animateTo(1f, tween(300, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
+    }
     val date = remember(item.dateSec) {
         SimpleDateFormat("d MMM yyyy", Locale("ro")).format(Date(item.dateSec * 1000))
     }
@@ -598,6 +638,9 @@ private fun Photo(item: MediaItem, a: MainActivity, modifier: Modifier, interact
             contentDescription = item.name,
             imageLoader = a.imageLoader,
             contentScale = if (peek) ContentScale.Fit else ContentScale.Crop,
+            colorFilter = developFilter(dev.value),
+            onSuccess = { loaded = true },
+            onError = { loaded = true },
             modifier = Modifier.fillMaxSize(),
         )
         if (item.isVideo && !peek) {
